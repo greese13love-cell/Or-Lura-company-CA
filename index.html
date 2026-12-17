@@ -540,6 +540,32 @@ footer a{color:#3d3289;text-decoration:none;font-weight:500}
 .vc-btn.muted{background:rgba(255,255,255,.92);color:#1d1c28}
 .vc-btn.hangup{background:#e53955;border-color:#ff728a;width:4.2rem;height:4.2rem;font-size:1.45rem;box-shadow:0 10px 28px rgba(229,57,85,.42)}
 
+
+.ico-svg{width:14px;height:14px;display:inline-block;vertical-align:middle;flex-shrink:0}
+.vc-ico-cloud{width:28px;height:28px;display:block}
+.vc-bottom-bar{
+  display:flex;align-items:center;gap:.75rem;width:100%;max-width:34rem;
+  justify-content:center;flex-wrap:nowrap;
+}
+.vc-type-form{
+  flex:1;min-width:0;display:flex;align-items:center;gap:.45rem;
+  background:#f3f1ec;border:1px solid rgba(255,255,255,.78);
+  border-radius:999px;padding:.35rem .4rem .35rem .95rem;
+  box-shadow:0 12px 30px rgba(14,10,44,.28);
+}
+.vc-type-input{
+  flex:1;min-width:0;border:0;background:transparent;color:#1d1c28;
+  font-size:.9rem;outline:none;padding:.35rem 0;
+}
+.vc-type-input::placeholder{color:#787482}
+.vc-type-send{
+  height:2.15rem;padding:0 .95rem;border:0;border-radius:999px;
+  background:#1d1c28;color:#fff;font-size:.82rem;font-weight:500;flex-shrink:0;
+}
+.vc-controls{display:flex;align-items:center;gap:.65rem;flex-shrink:0}
+.vc-btn{width:3.25rem;height:3.25rem}
+.vc-btn.hangup{width:3.25rem;height:3.25rem;font-size:1.25rem}
+
 </style>
 </head>
 <body>
@@ -696,9 +722,15 @@ footer a{color:#3d3289;text-decoration:none;font-weight:500}
     <div class="vc-moon"></div>
   </div>
   <div class="vc-transcript" id="vcTranscript"></div>
-  <div class="vc-controls">
-    <button type="button" class="vc-btn btn-press" id="vcMuteBtn" aria-label="Mute microphone">🎤</button>
-    <button type="button" class="vc-btn hangup btn-press" id="vcHangupBtn" aria-label="End call">✕</button>
+  <div class="vc-bottom-bar">
+    <form class="vc-type-form" id="vcTypeForm">
+      <input type="text" class="vc-type-input" id="vcTypeInput" maxlength="1000" placeholder="打字和 Lura 聊…" aria-label="Type message during voice call" />
+      <button type="submit" class="vc-type-send btn-press" id="vcTypeSend">发送</button>
+    </form>
+    <div class="vc-controls">
+      <button type="button" class="vc-btn btn-press" id="vcMuteBtn" aria-label="Mute microphone"></button>
+      <button type="button" class="vc-btn hangup btn-press" id="vcHangupBtn" aria-label="End call">✕</button>
+    </div>
   </div>
 </div>
 
@@ -814,6 +846,18 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const el = (tag, props = {}) => Object.assign(document.createElement(tag), props);
 
+const SVG_SPEAKER = '<svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+const SVG_SPEAKER_OFF = '<svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><line x1="21" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="21" y2="15"/></svg>';
+const SVG_STOP_SQ = '<svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+const SVG_CLOUD_MIC = '<svg class="vc-ico-cloud" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M8.2 19.5h11.3a4.3 4.3 0 0 0 .8-8.52A5.8 5.8 0 0 0 9.1 9.6 3.9 3.9 0 0 0 8.2 19.5z"/><line x1="14" y1="12.5" x2="14" y2="16.2"/></svg>';
+const SVG_CLOUD_MUTED = '<svg class="vc-ico-cloud" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M8.2 19.5h11.3a4.3 4.3 0 0 0 .8-8.52A5.8 5.8 0 0 0 9.1 9.6 3.9 3.9 0 0 0 8.2 19.5z"/><line x1="6.5" y1="22" x2="21.5" y2="7"/></svg>';
+const SVG_PHONE_LINE = '<svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>';
+
+function setBtnIconLabel(btn, svg, label) {
+  btn.innerHTML = svg + '<span>' + label + '</span>';
+}
+
+
 let lang = load('lang2', 'zh') === 'en' ? 'en' : 'zh';
 let history = load('chat', []);
 let memory = load('memory', []);
@@ -862,7 +906,7 @@ function stopTts() {
   try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch {}
   if (currentSpeakingBtn) {
     currentSpeakingBtn.classList.remove('speaking');
-    currentSpeakingBtn.textContent = '🔊 ' + T[lang].speak;
+    setBtnIconLabel(currentSpeakingBtn, SVG_SPEAKER, T[lang].speak);
     currentSpeakingBtn = null;
   }
 }
@@ -939,7 +983,7 @@ async function speakText(text, btn) {
   if (btn) {
     currentSpeakingBtn = btn;
     btn.classList.add('speaking');
-    btn.textContent = '⏹ ' + T[lang].stopSpeak;
+    setBtnIconLabel(btn, SVG_STOP_SQ, T[lang].stopSpeak);
   }
   const blob = await fetchNeuralTtsBlob(clean, hasZh);
   if (blob) {
@@ -1065,7 +1109,8 @@ function addMessage(role, text, withTts = false) {
   wrap.append(p);
   if (role === 'assistant' && withTts) {
     const tools = el('div', { className: 'msg-tools' });
-    const ttsBtn = el('button', { type: 'button', className: 'tts-btn btn-press', textContent: '🔊 ' + T[lang].speak });
+    const ttsBtn = el('button', { type: 'button', className: 'tts-btn btn-press' });
+    setBtnIconLabel(ttsBtn, SVG_SPEAKER, T[lang].speak);
     ttsBtn.onclick = () => speakText(p.textContent, ttsBtn);
     tools.append(ttsBtn);
     wrap.append(tools);
@@ -1261,9 +1306,11 @@ function render() {
   $('msg').placeholder = d.ask;
   $('mCardLabel').textContent = d.card;
   $('mMemoryLabel').textContent = d.memory;
-  $('voiceCallBtn').textContent = '📞 ' + d.voiceCall;
+  setBtnIconLabel($('voiceCallBtn'), SVG_PHONE_LINE, d.voiceCall);
   $('chatMemoryBtn').textContent = d.memory;
-  $('autoTtsBtn').textContent = (autoTts ? '🔊 ' : '🔇 ') + d.autoTts;
+  $('vcTypeInput').placeholder = lang === 'zh' ? '打字和 Lura 聊…' : 'Type to Lura…';
+  $('vcTypeSend').textContent = d.send;
+  setBtnIconLabel($('autoTtsBtn'), autoTts ? SVG_SPEAKER : SVG_SPEAKER_OFF, d.autoTts);
   $('autoTtsBtn').classList.toggle('active', autoTts);
   ['n', 't', 'e', 'p'].forEach((id, i) => { $(id).placeholder = d.fields[i]; $(id).setAttribute('aria-label', d.fields[i]); });
   renderAuthBtn();
@@ -1375,7 +1422,8 @@ async function ask(text, fromVoice = false) {
     linkify(p, reply);
 
     const tools = el('div', { className: 'msg-tools' });
-    const ttsBtn = el('button', { type: 'button', className: 'tts-btn btn-press', textContent: '🔊 ' + T[lang].speak });
+    const ttsBtn = el('button', { type: 'button', className: 'tts-btn btn-press' });
+    setBtnIconLabel(ttsBtn, SVG_SPEAKER, T[lang].speak);
     ttsBtn.onclick = () => speakText(reply, ttsBtn);
     tools.append(ttsBtn);
     wrap.append(tools);
@@ -1390,9 +1438,10 @@ async function ask(text, fromVoice = false) {
     busy = false;
     $('log').scrollTop = 1e9;
     return reply;
-  } catch {
+  } catch (err) {
     p.className = 'assistant';
-    p.textContent = status === 429 ? T[lang].wait : T[lang].fail;
+    const detail = status ? ` (HTTP ${status})` : '';
+    p.textContent = (status === 429 ? T[lang].wait : T[lang].fail) + detail;
     history.pop();
     $('msg').value = text;
   }
@@ -1415,7 +1464,7 @@ $('autoTtsBtn').onclick = () => {
   autoTts = !autoTts;
   store('auto_tts', autoTts);
   if (!autoTts) stopTts();
-  $('autoTtsBtn').textContent = (autoTts ? '🔊 ' : '🔇 ') + T[lang].autoTts;
+  setBtnIconLabel($('autoTtsBtn'), autoTts ? SVG_SPEAKER : SVG_SPEAKER_OFF, T[lang].autoTts);
   $('autoTtsBtn').classList.toggle('active', autoTts);
   toast(autoTts ? (lang === 'zh' ? '已开启自动朗读' : 'Auto TTS enabled') : (lang === 'zh' ? '已关闭自动朗读' : 'Auto TTS disabled'));
 };
@@ -1537,7 +1586,7 @@ function openVoiceCall() {
   inCall = true;
   callMuted = false;
   $('vcMuteBtn').classList.remove('muted');
-  $('vcMuteBtn').textContent = '🎤';
+  $('vcMuteBtn').innerHTML = SVG_CLOUD_MIC;
   $('voiceOverlay').classList.add('open');
   view('chat');
   const greet = lang === 'zh' ? '我在呢，想聊点什么？' : 'I am here. What is on your mind?';
@@ -1553,10 +1602,18 @@ function endVoiceCall() {
 
 $('voiceCallBtn').onclick = openVoiceCall;
 $('vcHangupBtn').onclick = endVoiceCall;
+$('vcTypeForm').onsubmit = e => {
+  e.preventDefault();
+  const typed = $('vcTypeInput').value.trim();
+  if (!typed || busy) return;
+  $('vcTypeInput').value = '';
+  try { recognition && recognition.abort(); } catch {}
+  sendVoiceTurn(typed);
+};
 $('vcMuteBtn').onclick = () => {
   callMuted = !callMuted;
   $('vcMuteBtn').classList.toggle('muted', callMuted);
-  $('vcMuteBtn').textContent = callMuted ? '🔇' : '🎤';
+  $('vcMuteBtn').innerHTML = callMuted ? SVG_CLOUD_MUTED : SVG_CLOUD_MIC;
   if (callMuted) {
     try { recognition && recognition.abort(); } catch {}
     setCallState('', lang === 'zh' ? '麦克风已静音' : 'Microphone muted');
