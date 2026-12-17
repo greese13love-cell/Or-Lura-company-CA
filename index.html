@@ -616,6 +616,15 @@ footer a{color:#3d3289;text-decoration:none;font-weight:500}
 .vc-btn{width:3.25rem;height:3.25rem}
 .vc-btn.hangup{width:3.25rem;height:3.25rem;font-size:1.25rem}
 
+
+.vc-btn.recording{
+  background:rgba(255,234,43,.92) !important;
+  color:#1d1c28 !important;
+  border-color:#fff !important;
+  box-shadow:0 0 0 6px rgba(255,234,43,.28),0 0 24px rgba(255,234,43,.65);
+  animation:orbBreathe 1.2s ease-in-out infinite;
+}
+
 </style>
 </head>
 <body>
@@ -1571,9 +1580,13 @@ $('form').onsubmit = e => {
   ask($('msg').value);
 };
 
-/* Hands-Free Voice Call Mode (SpeechRecognition STT + Natural Voice TTS) */
+/* Voice Call Mode: Groq Whisper /api/stt (auto zh+en+mixed) + Natural Voice /api/tts */
 let inCall = false;
 let callMuted = false;
+let isRecording = false;
+let mediaRecorder = null;
+let recordedChunks = [];
+let activeRecStream = null;
 let recognition = null;
 const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
 
@@ -1585,12 +1598,108 @@ function setCallState(state, statusText, transcriptText) {
   if (transcriptText !== undefined) $('vcTranscript').textContent = transcriptText;
 }
 
-function startListeningLoop() {
-  if (!inCall || callMuted || busy) return;
-  if (!SpeechRec) {
-    setCallState('', lang === 'zh' ? '当前浏览器不支持语音识别（推荐 Chrome / Edge / Safari）' : 'Voice recognition unavailable in this browser');
+function updateCloudBtn() {
+  const btn = $('vcMuteBtn');
+  btn.classList.toggle('recording', isRecording);
+  btn.classList.toggle('muted', callMuted && !isRecording);
+  btn.innerHTML = (callMuted && !isRecording) ? SVG_CLOUD_MUTED : SVG_CLOUD_MIC;
+}
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const res = String(reader.result || '');
+      const comma = res.indexOf(',');
+      resolve(comma >= 0 ? res.slice(comma + 1) : res);
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+function pickRecorderMime() {
+  if (!window.MediaRecorder) return '';
+  const cands = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+  for (const m of cands) {
+    try { if (MediaRecorder.isTypeSupported(m)) return m; } catch {}
+  }
+  return '';
+}
+
+function stopRecStream() {
+  if (activeRecStream) {
+    try { activeRecStream.getTracks().forEach(t => t.stop()); } catch {}
+    activeRecStream = null;
+  }
+}
+
+async function startWhisperRecording() {
+  if (!inCall || busy || isRecording) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+    startBrowserFallbackListening();
     return;
   }
+  try {
+    stopTts();
+    activeRecStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const mime = pickRecorderMime();
+    recordedChunks = [];
+    mediaRecorder = mime ? new MediaRecorder(activeRecStream, { mimeType: mime }) : new MediaRecorder(activeRecStream);
+    mediaRecorder.ondataavailable = e => {
+      if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+    };
+    mediaRecorder.onstop = async () => {
+      const usedMime = mediaRecorder.mimeType || mime || 'audio/webm';
+      stopRecStream();
+      isRecording = false;
+      updateCloudBtn();
+      if (!inCall || !recordedChunks.length) return;
+      const blob = new Blob(recordedChunks, { type: usedMime });
+      recordedChunks = [];
+      if (blob.size < 300) {
+        setCallState('', lang === 'zh' ? '没听清，点一下云朵再说一次' : 'Too short — tap the cloud to speak');
+        return;
+      }
+      setCallState('thinking', lang === 'zh' ? '正在识别你的语音…' : 'Transcribing your voice…');
+      try {
+        const audioBase64 = await blobToBase64(blob);
+        const r = await fetch('/api/stt', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ audioBase64, mimeType: usedMime })
+        });
+        const d = await r.json();
+        if (!r.ok || !d.text) {
+          throw new Error(d.error || 'STT failed');
+        }
+        sendVoiceTurn(d.text.trim());
+      } catch (err) {
+        setCallState('', lang === 'zh' ? '语音识别暂不可用，可直接用旁边打字框' : 'Transcription unavailable — use the text box beside the button');
+      }
+    };
+    mediaRecorder.start();
+    isRecording = true;
+    callMuted = false;
+    updateCloudBtn();
+    setCallState('listening', lang === 'zh' ? '正在听你说（说完点云朵发送）…' : 'Listening… tap cloud when done');
+  } catch {
+    isRecording = false;
+    callMuted = true;
+    updateCloudBtn();
+    toast(lang === 'zh' ? '请允许浏览器使用麦克风权限' : 'Please allow microphone permission');
+    setCallState('', lang === 'zh' ? '未获取麦克风权限' : 'Microphone permission denied');
+  }
+}
+
+function stopWhisperRecording() {
+  if (mediaRecorder && isRecording) {
+    try { mediaRecorder.stop(); } catch {}
+  }
+}
+
+function startBrowserFallbackListening() {
+  if (!inCall || callMuted || busy || !SpeechRec) return;
   try {
     if (recognition) { try { recognition.abort(); } catch {} }
     recognition = new SpeechRec();
@@ -1598,10 +1707,7 @@ function startListeningLoop() {
     recognition.interimResults = true;
     recognition.continuous = false;
     let finalText = '';
-
-    recognition.onstart = () => {
-      if (inCall) setCallState('listening', lang === 'zh' ? '正在聆听…' : 'Listening…');
-    };
+    recognition.onstart = () => { if (inCall) setCallState('listening', lang === 'zh' ? '正在聆听…' : 'Listening…'); };
     recognition.onresult = e => {
       let interim = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -1611,32 +1717,27 @@ function startListeningLoop() {
       }
       $('vcTranscript').textContent = (finalText + interim).trim();
     };
-    recognition.onerror = () => {
-      if (inCall && !callMuted && !busy) {
-        setTimeout(startListeningLoop, 900);
-      }
-    };
     recognition.onend = () => {
       const said = finalText.trim();
-      if (!inCall) return;
-      if (said) {
-        sendVoiceTurn(said);
-      } else if (!callMuted && !busy) {
-        setTimeout(startListeningLoop, 350);
-      }
+      if (inCall && said) sendVoiceTurn(said);
     };
     recognition.start();
-  } catch {
-    setTimeout(() => { if (inCall && !callMuted && !busy) startListeningLoop(); }, 1000);
-  }
+  } catch {}
+}
+
+function startListeningLoop() {
+  // Whisper push-to-talk mode: don't aggressively hijack audio session right after TTS
+  if (!inCall || busy) return;
+  setCallState('', lang === 'zh' ? '点一下云朵开始说话，或直接打字' : 'Tap the cloud to speak, or type beside it');
 }
 
 async function speakAndContinue(text) {
   if (!inCall) return;
   try { recognition && recognition.abort(); } catch {}
+  if (isRecording) stopWhisperRecording();
   const clean = text.replace(/https?:\/\/\S+/g, '').trim();
   if (!clean) {
-    if (inCall && !callMuted) startListeningLoop();
+    if (inCall) startListeningLoop();
     return;
   }
   stopTts();
@@ -1647,12 +1748,12 @@ async function speakAndContinue(text) {
     const url = URL.createObjectURL(blob);
     sharedAudio.src = url;
     activeAudioEl = sharedAudio;
-    sharedAudio.onended = () => { URL.revokeObjectURL(url); if (inCall && !callMuted) setTimeout(startListeningLoop, 380); };
-    sharedAudio.onerror = () => { URL.revokeObjectURL(url); if (inCall && !callMuted) setTimeout(startListeningLoop, 450); };
+    sharedAudio.onended = () => { URL.revokeObjectURL(url); if (inCall) startListeningLoop(); };
+    sharedAudio.onerror = () => { URL.revokeObjectURL(url); if (inCall) startListeningLoop(); };
     try { await sharedAudio.play(); return; } catch { URL.revokeObjectURL(url); }
   }
   if (!inCall || !('speechSynthesis' in window)) {
-    if (inCall && !callMuted) startListeningLoop();
+    if (inCall) startListeningLoop();
     return;
   }
   const utter = new SpeechSynthesisUtterance(clean);
@@ -1661,8 +1762,8 @@ async function speakAndContinue(text) {
   else { utter.lang = hasZh ? 'zh-CN' : 'en-US'; }
   utter.rate = hasZh ? 0.94 : 0.92;
   utter.pitch = 1.0;
-  utter.onend = () => { if (inCall && !callMuted) setTimeout(startListeningLoop, 280); };
-  utter.onerror = () => { if (inCall && !callMuted) setTimeout(startListeningLoop, 400); };
+  utter.onend = () => { if (inCall) startListeningLoop(); };
+  utter.onerror = () => { if (inCall) startListeningLoop(); };
   window.speechSynthesis.speak(utter);
 }
 
@@ -1671,7 +1772,7 @@ async function sendVoiceTurn(text) {
   setCallState('thinking', lang === 'zh' ? 'Lura 正在思考…' : 'Lura is thinking…', text);
   const replyText = await ask(text, true);
   if (inCall && replyText) speakAndContinue(replyText);
-  else if (inCall && !callMuted) setTimeout(startListeningLoop, 500);
+  else if (inCall) startListeningLoop();
 }
 
 async function openVoiceCall() {
@@ -1679,24 +1780,22 @@ async function openVoiceCall() {
   stopTts();
   inCall = true;
   callMuted = false;
-  $('vcMuteBtn').classList.remove('muted');
-  $('vcMuteBtn').innerHTML = SVG_CLOUD_MIC;
+  isRecording = false;
+  updateCloudBtn();
   $('voiceOverlay').classList.add('open');
   view('chat');
-  const ok = await ensureMicPermission();
-  if (!ok) {
-    callMuted = true;
-    $('vcMuteBtn').classList.add('muted');
-    $('vcMuteBtn').innerHTML = SVG_CLOUD_MUTED;
-  }
-  const greet = lang === 'zh' ? '我在呢，想聊点什么？' : 'I am here. What is on your mind?';
+  const greet = lang === 'zh' ? '我在呢，想聊点什么？点一下云朵就能说话。' : 'I am here. Tap the cloud whenever you want to speak.';
   speakAndContinue(greet);
 }
 
 function endVoiceCall() {
   inCall = false;
+  if (isRecording) { try { mediaRecorder && mediaRecorder.stop(); } catch {} }
+  isRecording = false;
+  stopRecStream();
   try { recognition && recognition.abort(); } catch {}
   stopTts();
+  updateCloudBtn();
   $('voiceOverlay').classList.remove('open', 'listening', 'thinking', 'speaking');
 }
 
@@ -1704,11 +1803,7 @@ $('voiceCallBtn').onclick = openVoiceCall;
 $('vcHangupBtn').onclick = endVoiceCall;
 $('vcLangBtn').onclick = () => {
   setLang(lang === 'zh' ? 'en' : 'zh');
-  if (inCall && !callMuted) {
-    try { recognition && recognition.abort(); } catch {}
-    setTimeout(startListeningLoop, 220);
-  }
-  toast(lang === 'zh' ? '语音识别已切至中文' : 'Mic switched to English');
+  toast(lang === 'zh' ? '默认界面已切至中文（语音自动识别中英文）' : 'UI switched to English (auto zh/en voice)');
 };
 $('vcTypeForm').onsubmit = e => {
   e.preventDefault();
@@ -1716,18 +1811,16 @@ $('vcTypeForm').onsubmit = e => {
   const typed = $('vcTypeInput').value.trim();
   if (!typed || busy) return;
   $('vcTypeInput').value = '';
+  if (isRecording) { try { mediaRecorder.stop(); } catch {} isRecording = false; stopRecStream(); updateCloudBtn(); }
   try { recognition && recognition.abort(); } catch {}
   sendVoiceTurn(typed);
 };
 $('vcMuteBtn').onclick = () => {
-  callMuted = !callMuted;
-  $('vcMuteBtn').classList.toggle('muted', callMuted);
-  $('vcMuteBtn').innerHTML = callMuted ? SVG_CLOUD_MUTED : SVG_CLOUD_MIC;
-  if (callMuted) {
-    try { recognition && recognition.abort(); } catch {}
-    setCallState('', lang === 'zh' ? '麦克风已静音' : 'Microphone muted');
+  unlockAudioSync();
+  if (isRecording) {
+    stopWhisperRecording();
   } else {
-    startListeningLoop();
+    startWhisperRecording();
   }
 };
 
