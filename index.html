@@ -625,6 +625,26 @@ footer a{color:#3d3289;text-decoration:none;font-weight:500}
   animation:orbBreathe 1.2s ease-in-out infinite;
 }
 
+
+/* Keep only compact side moon animation effect while speaking (everything else unchanged) */
+.voice-overlay.speaking .vc-ring{
+  animation:none !important;
+  opacity:.32;
+}
+.voice-overlay.speaking .vc-moon{
+  box-shadow:0 0 18px rgba(255,234,43,.86),0 0 38px rgba(255,214,0,.5);
+}
+.voice-overlay.speaking .vc-orb-wrap{
+  width:7rem;
+  height:7rem;
+  align-self:flex-start;
+  margin-left:.6rem;
+  transition:all .35s ease;
+}
+.voice-overlay .vc-orb-wrap{
+  transition:all .35s ease;
+}
+
 </style>
 </head>
 <body>
