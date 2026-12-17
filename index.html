@@ -346,7 +346,7 @@ body.eco #ecop{display:block}
 .tts-btn.speaking{background:linear-gradient(120deg,#2e6bff,#7b3fe4);color:#fff;border-color:transparent}
 a{color:#3d3289}
 
-/* Luminous Fluorescent Moon-Phase Thinking Animation */
+/* Gray-Black & Fluorescent Yellow Moon-Phase Thinking Animation */
 .moon{
   position:relative;
   width:1.45rem;
@@ -354,9 +354,9 @@ a{color:#3d3289}
   border-radius:50%;
   flex-shrink:0;
   overflow:hidden;
-  background:radial-gradient(circle at 38% 35%,#fffbe0 0%,#ffe07d 45%,#a8f0ff 95%);
-  box-shadow:0 0 8px rgba(255,229,127,.85),0 0 18px rgba(138,236,255,.55);
-  animation:moonAura 2.4s ease-in-out infinite alternate;
+  background:radial-gradient(circle at 38% 35%,#fff7a8 0%,#ffea2b 52%,#f5c400 100%);
+  box-shadow:0 0 9px rgba(255,234,43,.88),0 0 20px rgba(255,214,0,.52);
+  animation:moonAura 2.2s ease-in-out infinite alternate;
 }
 .moon::after{
   content:'';
@@ -365,19 +365,19 @@ a{color:#3d3289}
   width:124%;
   height:124%;
   border-radius:50%;
-  background:#1f1a46;
-  box-shadow:0 0 6px rgba(145,238,255,.35);
+  background:#232327;
+  box-shadow:0 0 5px rgba(35,35,39,.75);
   animation:moonPhaseCycle 3.2s cubic-bezier(.45,.05,.55,.95) infinite;
 }
 @keyframes moonPhaseCycle{
   0%{transform:translateX(-115%)}
-  48%{transform:translateX(0%);opacity:.92}
-  52%{transform:translateX(0%);opacity:.92}
+  48%{transform:translateX(0%);opacity:.96}
+  52%{transform:translateX(0%);opacity:.96}
   100%{transform:translateX(115%)}
 }
 @keyframes moonAura{
-  from{box-shadow:0 0 7px rgba(255,229,127,.7),0 0 16px rgba(138,236,255,.38);transform:scale(.96)}
-  to{box-shadow:0 0 14px rgba(255,239,165,.98),0 0 28px rgba(138,236,255,.78);transform:scale(1.06)}
+  from{box-shadow:0 0 7px rgba(255,234,43,.65),0 0 16px rgba(245,196,0,.35);transform:scale(.96)}
+  to{box-shadow:0 0 14px rgba(255,244,92,.98),0 0 30px rgba(255,222,20,.78);transform:scale(1.06)}
 }
 .vc-moon{
   position:relative;
@@ -385,9 +385,9 @@ a{color:#3d3289}
   height:4.6rem;
   border-radius:50%;
   overflow:hidden;
-  background:radial-gradient(circle at 38% 34%,#fffce6 0%,#ffe07d 44%,#9beeff 96%);
-  box-shadow:0 0 22px rgba(255,228,122,.78),0 0 48px rgba(126,238,255,.45);
-  animation:moonAura 2.8s ease-in-out infinite alternate;
+  background:radial-gradient(circle at 38% 34%,#fff9ba 0%,#ffea2b 50%,#f0be00 100%);
+  box-shadow:0 0 24px rgba(255,234,43,.84),0 0 54px rgba(255,214,0,.48);
+  animation:moonAura 2.6s ease-in-out infinite alternate;
 }
 .vc-moon::after{
   content:'';
@@ -396,14 +396,14 @@ a{color:#3d3289}
   width:120%;
   height:120%;
   border-radius:50%;
-  background:rgba(28,22,68,.92);
-  animation:moonPhaseCycle 4.2s cubic-bezier(.45,.05,.55,.95) infinite;
+  background:#232327;
+  animation:moonPhaseCycle 4.0s cubic-bezier(.45,.05,.55,.95) infinite;
 }
 .voice-overlay.thinking .vc-moon::after{
-  animation-duration:1.7s;
+  animation-duration:1.6s;
 }
 .voice-overlay.speaking .vc-moon{
-  box-shadow:0 0 28px rgba(255,239,160,.95),0 0 60px rgba(136,242,255,.72);
+  box-shadow:0 0 32px rgba(255,246,112,.98),0 0 68px rgba(255,222,20,.74);
 }
 
 @keyframes spin{to{transform:rotate(360deg)}}
