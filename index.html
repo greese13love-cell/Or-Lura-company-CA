@@ -345,12 +345,67 @@ body.eco #ecop{display:block}
 }
 .tts-btn.speaking{background:linear-gradient(120deg,#2e6bff,#7b3fe4);color:#fff;border-color:transparent}
 a{color:#3d3289}
+
+/* Luminous Fluorescent Moon-Phase Thinking Animation */
 .moon{
-  width:1.35rem;height:1.35rem;border-radius:50%;flex-shrink:0;
-  box-shadow:inset -.45rem .15rem 0 0 #f2b705;
-  filter:drop-shadow(0 0 4px #f7c948);
-  animation:spin 1.4s linear infinite;
+  position:relative;
+  width:1.45rem;
+  height:1.45rem;
+  border-radius:50%;
+  flex-shrink:0;
+  overflow:hidden;
+  background:radial-gradient(circle at 38% 35%,#fffbe0 0%,#ffe07d 45%,#a8f0ff 95%);
+  box-shadow:0 0 8px rgba(255,229,127,.85),0 0 18px rgba(138,236,255,.55);
+  animation:moonAura 2.4s ease-in-out infinite alternate;
 }
+.moon::after{
+  content:'';
+  position:absolute;
+  top:-12%;
+  width:124%;
+  height:124%;
+  border-radius:50%;
+  background:#1f1a46;
+  box-shadow:0 0 6px rgba(145,238,255,.35);
+  animation:moonPhaseCycle 3.2s cubic-bezier(.45,.05,.55,.95) infinite;
+}
+@keyframes moonPhaseCycle{
+  0%{transform:translateX(-115%)}
+  48%{transform:translateX(0%);opacity:.92}
+  52%{transform:translateX(0%);opacity:.92}
+  100%{transform:translateX(115%)}
+}
+@keyframes moonAura{
+  from{box-shadow:0 0 7px rgba(255,229,127,.7),0 0 16px rgba(138,236,255,.38);transform:scale(.96)}
+  to{box-shadow:0 0 14px rgba(255,239,165,.98),0 0 28px rgba(138,236,255,.78);transform:scale(1.06)}
+}
+.vc-moon{
+  position:relative;
+  width:4.6rem;
+  height:4.6rem;
+  border-radius:50%;
+  overflow:hidden;
+  background:radial-gradient(circle at 38% 34%,#fffce6 0%,#ffe07d 44%,#9beeff 96%);
+  box-shadow:0 0 22px rgba(255,228,122,.78),0 0 48px rgba(126,238,255,.45);
+  animation:moonAura 2.8s ease-in-out infinite alternate;
+}
+.vc-moon::after{
+  content:'';
+  position:absolute;
+  top:-10%;
+  width:120%;
+  height:120%;
+  border-radius:50%;
+  background:rgba(28,22,68,.92);
+  animation:moonPhaseCycle 4.2s cubic-bezier(.45,.05,.55,.95) infinite;
+}
+.voice-overlay.thinking .vc-moon::after{
+  animation-duration:1.7s;
+}
+.voice-overlay.speaking .vc-moon{
+  box-shadow:0 0 28px rgba(255,239,160,.95),0 0 60px rgba(136,242,255,.72);
+}
+
 @keyframes spin{to{transform:rotate(360deg)}}
 .act{
   display:inline-flex;align-items:center;justify-content:center;gap:.3rem;
@@ -519,12 +574,7 @@ footer a{color:#3d3289;text-decoration:none;font-weight:500}
 .voice-overlay.speaking .vc-ring{animation:orbSpeak 1.1s ease-in-out infinite alternate}
 @keyframes orbBreathe{0%,100%{transform:scale(.95);opacity:.65}50%{transform:scale(1.16);opacity:1}}
 @keyframes orbSpeak{from{transform:scale(1.02);opacity:.78}to{transform:scale(1.24);opacity:1}}
-.vc-moon{
-  width:4.4rem;height:4.4rem;border-radius:50%;
-  box-shadow:inset -1.4rem .45rem 0 0 #f6c945;
-  filter:drop-shadow(0 0 18px rgba(247,201,72,.75));
-}
-.voice-overlay.thinking .vc-moon{animation:spin 1.3s linear infinite}
+
 .vc-transcript{
   max-width:22rem;min-height:3.6rem;text-align:center;
   font-size:.98rem;line-height:1.55;color:rgba(255,255,255,.92);
@@ -670,7 +720,7 @@ footer a{color:#3d3289;text-decoration:none;font-weight:500}
     <section id="chat" class="box">
       <div class="chat-bar">
         <div class="chat-bar-title">
-          <span class="moon" style="width:.95rem;height:.95rem;box-shadow:inset -.3rem .1rem 0 0 #f2b705" aria-hidden="true"></span>
+          <span class="moon" style="width:1rem;height:1rem" aria-hidden="true"></span>
           <span>Lura Agent</span>
         </div>
         <div class="chat-bar-actions">
@@ -716,6 +766,7 @@ footer a{color:#3d3289;text-decoration:none;font-weight:500}
   <div class="vc-top">
     <div class="vc-name">Lura</div>
     <div class="vc-status" id="vcStatus">正在连接语音通话…</div>
+    <button type="button" class="chip-btn btn-press" id="vcLangBtn" style="margin-top:.65rem;background:rgba(255,255,255,.18);color:#fff;border-color:rgba(255,255,255,.35)"></button>
   </div>
   <div class="vc-orb-wrap">
     <div class="vc-ring"></div>
@@ -898,9 +949,48 @@ for (let i = 0; i < 34; i++) {
 
 /* TTS via Web Speech API (zero extra API cost, bilingual) */
 let activeAudioEl = null;
+const sharedAudio = new Audio();
+sharedAudio.playsInline = true;
+sharedAudio.preload = 'auto';
+let audioUnlocked = false;
+let micPermissionStream = null;
+
+function unlockAudioSync() {
+  if (audioUnlocked) return;
+  audioUnlocked = true;
+  try {
+    // Unlock HTMLAudioElement with tiny silent WAV synchronously inside user gesture
+    sharedAudio.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+    const p = sharedAudio.play();
+    if (p && p.then) p.then(() => { sharedAudio.pause(); sharedAudio.currentTime = 0; }).catch(() => {});
+  } catch {}
+  try {
+    // Prime speechSynthesis synchronously inside user gesture for iOS Safari
+    if ('speechSynthesis' in window) {
+      const prime = new SpeechSynthesisUtterance('');
+      prime.volume = 0;
+      window.speechSynthesis.speak(prime);
+    }
+  } catch {}
+}
+
+async function ensureMicPermission() {
+  if (micPermissionStream) return true;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return true;
+  try {
+    micPermissionStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    // Immediately stop raw track so SpeechRecognition can exclusively claim the mic
+    micPermissionStream.getTracks().forEach(t => t.stop());
+    micPermissionStream = true;
+    return true;
+  } catch {
+    toast(lang === 'zh' ? '请允许浏览器使用麦克风权限' : 'Please allow microphone permission');
+    return false;
+  }
+}
 function stopTts() {
   if (activeAudioEl) {
-    try { activeAudioEl.pause(); activeAudioEl.src = ''; } catch {}
+    try { activeAudioEl.pause(); activeAudioEl.currentTime = 0; } catch {}
     activeAudioEl = null;
   }
   try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch {}
@@ -972,6 +1062,7 @@ function pickNaturalVoice(hasZh) {
 }
 
 async function speakText(text, btn) {
+  unlockAudioSync();
   if (btn && currentSpeakingBtn === btn) {
     stopTts();
     return;
@@ -988,11 +1079,11 @@ async function speakText(text, btn) {
   const blob = await fetchNeuralTtsBlob(clean, hasZh);
   if (blob) {
     const url = URL.createObjectURL(blob);
-    const audio = new Audio(url);
-    activeAudioEl = audio;
-    audio.onended = () => { URL.revokeObjectURL(url); if (activeAudioEl === audio) stopTts(); };
-    audio.onerror = () => { URL.revokeObjectURL(url); if (activeAudioEl === audio) stopTts(); };
-    try { await audio.play(); return; } catch { URL.revokeObjectURL(url); }
+    sharedAudio.src = url;
+    activeAudioEl = sharedAudio;
+    sharedAudio.onended = () => { URL.revokeObjectURL(url); if (activeAudioEl === sharedAudio) stopTts(); };
+    sharedAudio.onerror = () => { URL.revokeObjectURL(url); if (activeAudioEl === sharedAudio) stopTts(); };
+    try { await sharedAudio.play(); return; } catch { URL.revokeObjectURL(url); }
   }
   if (!('speechSynthesis' in window)) {
     stopTts();
@@ -1310,6 +1401,7 @@ function render() {
   $('chatMemoryBtn').textContent = d.memory;
   $('vcTypeInput').placeholder = lang === 'zh' ? '打字和 Lura 聊…' : 'Type to Lura…';
   $('vcTypeSend').textContent = d.send;
+  $('vcLangBtn').textContent = lang === 'zh' ? '识别：中文（点切 EN）' : 'Mic: English (tap 中文)';
   setBtnIconLabel($('autoTtsBtn'), autoTts ? SVG_SPEAKER : SVG_SPEAKER_OFF, d.autoTts);
   $('autoTtsBtn').classList.toggle('active', autoTts);
   ['n', 't', 'e', 'p'].forEach((id, i) => { $(id).placeholder = d.fields[i]; $(id).setAttribute('aria-label', d.fields[i]); });
@@ -1541,6 +1633,7 @@ function startListeningLoop() {
 
 async function speakAndContinue(text) {
   if (!inCall) return;
+  try { recognition && recognition.abort(); } catch {}
   const clean = text.replace(/https?:\/\/\S+/g, '').trim();
   if (!clean) {
     if (inCall && !callMuted) startListeningLoop();
@@ -1552,11 +1645,11 @@ async function speakAndContinue(text) {
   const blob = await fetchNeuralTtsBlob(clean, hasZh);
   if (blob && inCall) {
     const url = URL.createObjectURL(blob);
-    const audio = new Audio(url);
-    activeAudioEl = audio;
-    audio.onended = () => { URL.revokeObjectURL(url); if (inCall && !callMuted) setTimeout(startListeningLoop, 260); };
-    audio.onerror = () => { URL.revokeObjectURL(url); if (inCall && !callMuted) setTimeout(startListeningLoop, 360); };
-    try { await audio.play(); return; } catch { URL.revokeObjectURL(url); }
+    sharedAudio.src = url;
+    activeAudioEl = sharedAudio;
+    sharedAudio.onended = () => { URL.revokeObjectURL(url); if (inCall && !callMuted) setTimeout(startListeningLoop, 380); };
+    sharedAudio.onerror = () => { URL.revokeObjectURL(url); if (inCall && !callMuted) setTimeout(startListeningLoop, 450); };
+    try { await sharedAudio.play(); return; } catch { URL.revokeObjectURL(url); }
   }
   if (!inCall || !('speechSynthesis' in window)) {
     if (inCall && !callMuted) startListeningLoop();
@@ -1581,7 +1674,8 @@ async function sendVoiceTurn(text) {
   else if (inCall && !callMuted) setTimeout(startListeningLoop, 500);
 }
 
-function openVoiceCall() {
+async function openVoiceCall() {
+  unlockAudioSync();
   stopTts();
   inCall = true;
   callMuted = false;
@@ -1589,6 +1683,12 @@ function openVoiceCall() {
   $('vcMuteBtn').innerHTML = SVG_CLOUD_MIC;
   $('voiceOverlay').classList.add('open');
   view('chat');
+  const ok = await ensureMicPermission();
+  if (!ok) {
+    callMuted = true;
+    $('vcMuteBtn').classList.add('muted');
+    $('vcMuteBtn').innerHTML = SVG_CLOUD_MUTED;
+  }
   const greet = lang === 'zh' ? '我在呢，想聊点什么？' : 'I am here. What is on your mind?';
   speakAndContinue(greet);
 }
@@ -1602,8 +1702,17 @@ function endVoiceCall() {
 
 $('voiceCallBtn').onclick = openVoiceCall;
 $('vcHangupBtn').onclick = endVoiceCall;
+$('vcLangBtn').onclick = () => {
+  setLang(lang === 'zh' ? 'en' : 'zh');
+  if (inCall && !callMuted) {
+    try { recognition && recognition.abort(); } catch {}
+    setTimeout(startListeningLoop, 220);
+  }
+  toast(lang === 'zh' ? '语音识别已切至中文' : 'Mic switched to English');
+};
 $('vcTypeForm').onsubmit = e => {
   e.preventDefault();
+  unlockAudioSync();
   const typed = $('vcTypeInput').value.trim();
   if (!typed || busy) return;
   $('vcTypeInput').value = '';
